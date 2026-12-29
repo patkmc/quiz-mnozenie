@@ -80,8 +80,12 @@ $('meadow').innerHTML=Array.from({length:10},(_,i)=>`<li id="k${i+1}"><svg viewB
 
 // ---- odpowiedzi głosem ----
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+// Na własnej stronie mowę rozpoznaje model z folderu mowa/, w całości na urządzeniu.
+// Gdzie indziej (plik, claude.ai) zostaje usługa mowy przeglądarki.
+const LOCAL=/(\.github\.io|^localhost|^127\.0\.0\.1)$/.test(location.hostname)&&!!navigator.mediaDevices&&!!window.AudioContext&&!!window.WebAssembly;
+const MODEL='mowa/model-pl-1.tar.gz';
 let voice=false, rec=null, heard=false, guess=null, sure=0, micT=0;
-try{voice=!!SR&&localStorage.getItem(KEY+'-glos')==='1'}catch{}
+try{voice=(LOCAL||!!SR)&&localStorage.getItem(KEY+'-glos')==='1'}catch{}
 const NUM={zero:0,jeden:1,dwa:2,trzy:3,cztery:4,piec:5,szesc:6,siedem:7,osiem:8,dziewiec:9,dziesiec:10,jedenascie:11,dwanascie:12,trzynascie:13,czternascie:14,pietnascie:15,szesnascie:16,siedemnascie:17,osiemnascie:18,dziewietnascie:19,dwadziescia:20,trzydziesci:30,czterdziesci:40,piecdziesiat:50,szescdziesiat:60,siedemdziesiat:70,osiemdziesiat:80,dziewiecdziesiat:90,sto:100};
 // ostatnia liczba w wypowiedzi; „trzy razy cztery to dwanaście” daje 12, samo „trzy razy cztery” nic
 function parse(text){
@@ -97,9 +101,72 @@ function parse(text){
   }
   return n;
 }
-function mute(){clearTimeout(sure);clearTimeout(micT);const x=rec;rec=null;if(x)try{x.abort()}catch{}}
+function mute(){gen++;if(kal){kal.remove();kal=null}clearTimeout(sure);clearTimeout(micT);const x=rec;rec=null;if(x)try{x.abort()}catch{}}
+// ---- rozpoznawanie na urządzeniu (Vosk) ----
+let gen=0, kal=null, model=null, mic=null, micId=0;
+const word=n=>Object.keys(NUM).find(k=>NUM[k]===n);
+const PL={piec:'pięć',szesc:'sześć',dziewiec:'dziewięć',dziesiec:'dziesięć',jedenascie:'jedenaście',dwanascie:'dwanaście',trzynascie:'trzynaście',czternascie:'czternaście',pietnascie:'piętnaście',szesnascie:'szesnaście',siedemnascie:'siedemnaście',osiemnascie:'osiemnaście',dziewietnascie:'dziewiętnaście',dwadziescia:'dwadzieścia',trzydziesci:'trzydzieści',czterdziesci:'czterdzieści',piecdziesiat:'pięćdziesiąt'};
+const say=n=>{const f=k=>PL[word(k)]||word(k);return n<=20||n%10===0?f(n):f(n-n%10)+' '+f(n%10)};
+const GRAMMAR=JSON.stringify([...Array.from({length:51},(_,n)=>say(n)),...Array.from({length:10},(_,i)=>say(i+1)+' razy '+say(B)),'to','równa się','[unk]']);
+function closeMic(){micId++;if(mic){mic.stream?.getTracks().forEach(t=>t.stop());mic.ctx.close();mic=null}}
+async function loadModel(){
+  if(model)return;
+  const url=new URL(MODEL,location.href).href;
+  if(!window.Vosk)await new Promise((ok,no)=>{const e=document.createElement('script');e.src='mowa/vosk.js';e.onload=ok;e.onerror=()=>no(Error('vosk'));document.head.append(e)});
+  let had=null;try{had=localStorage.getItem('quiz-model')}catch{}
+  if(had!==MODEL){                     // pierwszy raz: pobranie z postępem, potem model zostaje w przeglądarce
+    const q=await fetch(url);if(!q.ok)throw Error('model');
+    const all=+q.headers.get('content-length')||32e6, rd=q.body.getReader();
+    for(let n=0;;){const{done,value}=await rd.read();if(done)break;n+=value.length;
+      if(phase==='wait')msg(`Pobieram rozpoznawanie mowy (tylko za pierwszym razem): ${Math.round(n/1e6)} z ${Math.round(all/1e6)} MB`)}
+  }
+  if(phase==='wait')msg('Uruchamiam rozpoznawanie mowy…');
+  model=await Vosk.createModel(url,-1);
+  try{localStorage.setItem('quiz-model',MODEL)}catch{}
+}
+let loading=null;
+async function openMic(){
+  if(!mic){
+    const id=++micId, m=mic={ctx:new AudioContext()};
+    m.ready=(async()=>{
+      m.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+      if(id!==micId){m.stream.getTracks().forEach(t=>t.stop());return}
+      await m.ctx.resume();
+      const node=m.node=m.ctx.createScriptProcessor(2048,1,1);
+      node.onaudioprocess=e=>{if(kal)kal.acceptWaveform(e.inputBuffer)};
+      m.ctx.createMediaStreamSource(m.stream).connect(node);node.connect(m.ctx.destination);
+    })();
+  }
+  await mic.ready;
+  await (loading??=loadModel().catch(e=>{loading=null;throw e}));
+}
+function listenLocal(onReady){
+  mute();const my=gen;
+  openMic().then(()=>{
+    if(my!==gen)return;
+    const k=kal=new model.KaldiRecognizer(mic.ctx.sampleRate,GRAMMAR);k.setWords(true);
+    const got=(text,isFinal)=>{
+      text=text.replace(/\[unk\]/g,'').trim();
+      if(kal===k&&phase==='ask'&&text)hear({results:[Object.assign([{transcript:text}],{isFinal})]});
+    };
+    k.on('partialresult',m=>got(m.result.partial,false));
+    k.on('result',m=>{
+      const w=(m.result.result||[]).filter(x=>x.word!=='[unk]');
+      if(w.length&&Math.min(...w.map(x=>x.conf))>=.6)got(m.result.text,true);  // niepewne szumy pomijamy
+      else if(kal===k){guess=null;clearTimeout(sure)}
+    });
+    onReady?.();
+  }).catch(e=>{
+    if(my!==gen)return;
+    noMic(e.name==='NotAllowedError'?'Brak dostępu do mikrofonu. Zezwól na mikrofon przy adresie strony i kliknij ponownie albo wyłącz głos.':
+      e.name==='NotFoundError'?'Nie znaleziono mikrofonu. Podłącz go i kliknij ponownie albo wyłącz głos.':
+      e.name==='NotReadableError'?'Mikrofon jest zajęty przez inny program. Zamknij go i kliknij ponownie.':
+      'Nie udało się wczytać rozpoznawania mowy. Sprawdź internet i kliknij ponownie albo wyłącz głos.');
+  });
+}
 // nowe nasłuchiwanie na każde działanie, żeby stara odpowiedź nie przeszła do następnego
 function listen(onReady,first){
+  if(LOCAL)return listenLocal(onReady);
   mute();
   const x=rec=new SR();let live=false;
   x.lang='pl-PL';x.continuous=true;x.interimResults=true;x.maxAlternatives=5;
@@ -144,13 +211,13 @@ function paint(){
   for(let n=1;n<=10;n++)$('k'+n).classList.toggle('done',S.done.includes(n));
   $('count').textContent=`Zaliczone: ${S.done.length} z 10`;
   $('reset').hidden=phase==='idle'||phase==='end';
-  $('mic').hidden=!SR||!$('reset').hidden;$('mic').setAttribute('aria-pressed',voice);$('mic').textContent=voice?'Odpowiedzi głosem: włączone':'Odpowiedzi głosem: wyłączone';
+  $('mic').hidden=!(LOCAL||SR)||!$('reset').hidden;$('mic').setAttribute('aria-pressed',voice);$('mic').textContent=voice?'Odpowiedzi głosem: włączone':'Odpowiedzi głosem: wyłączone';
   $('sNow').textContent=errs(S.err);$('sPrev').textContent=`${sess(S.prevN)}, ${errs(S.prevErr)}`;$('sRow').textContent=sess(S.row);
   $('clear').hidden=!$('reset').hidden||!(S.tries||S.prevN);$('clear').textContent='Wyczyść statystyki';
 }
 function halt(){cancelAnimationFrame(raf);clearTimeout(tm)}
 function idle(){
-  halt();mute();phase='idle';look('');$('q').textContent=`? × ${B}`;ans.value='';bar.style.transform='';bar.className='';
+  halt();mute();closeMic();phase='idle';look('');$('q').textContent=`? × ${B}`;ans.value='';bar.style.transform='';bar.className='';
   msg(voice?'Masz 4 sekundy. Powiedz głośno sam wynik.':'Masz 4 sekundy na każdy wynik.');$('start').textContent=S.done.length||S.tries?'Graj dalej':'Start';$('start').hidden=false;paint();
 }
 function begin(){
@@ -192,6 +259,7 @@ function pass(){
   tm=setTimeout(S.ended?end:go,800);
 }
 function end(){
+  closeMic();
   phase='end';look('ok');$('q').textContent='10 × 4';ans.value=40;
   const m=Object.keys(S.misses);
   msg(m.length?`Brawo, wszystkie zaliczone! Warto powtórzyć: ${m.map(n=>`${n} × ${B}`).join(', ')}.`:'Brawo! Wszystkie 10 zaliczone za pierwszym razem!');
