@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8">
 <title>Quiz mnożenia</title>
-<meta name="claude:search" content="Quiz z tabliczki mnożenia dla dzieci. Wybiera się od 1 do 10 liczb, a quiz sprawdza mnożenie przez nie, od 1 razy liczba do 10 razy liczba. Pokazuje jedno działanie naraz, na wynik są 4 sekundy, można go wpisać albo powiedzieć po polsku do mikrofonu. Niezaliczone działania wracają losowo, aż zakwitną wszystkie koniczyny na łące. Liczy błędy w sesji, w poprzednich sesjach i sesje bez błędu z rzędu. Trening mnożenia, multiplication quiz.">
+<meta name="claude:search" content="Quiz z tabliczki mnożenia dla dzieci. Wybiera się od 1 do 10 liczb, a quiz sprawdza mnożenie przez nie, od 1 razy liczba do 10 razy liczba. Tryb powtórki losuje wszystkie działania, a tryb nauki dokłada je po jednym. Pokazuje jedno działanie naraz, na wynik są 4 sekundy, można go wpisać albo powiedzieć po polsku do mikrofonu. Za zaliczone działania zakwitają koniczyny. Liczy błędy w sesji, w poprzednich sesjach i sesje bez błędu z rzędu. Trening mnożenia, multiplication quiz.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
 <style>
@@ -30,6 +30,11 @@ h1{font-size:21px;font-weight:700;margin:0;line-height:1.2}
 @media(hover:hover){#pick button:not([aria-pressed=true]):hover{background:#fff0b8}}
 #pick button[aria-pressed=true]{background:#12352a;color:#fff}
 #pick #all{font-size:16px;min-height:44px;padding:4px 20px;border-radius:22px}
+#modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:420px;margin:0 auto 4px}
+#pick #hint{margin:0 0 12px;min-height:2.8em}
+#new{margin:0;font-weight:700;font-size:18px;display:flex;justify-content:center;align-items:center;gap:6px}
+#new i{width:16px;height:16px;border-radius:50%;border:3px solid #12352a;background:#fff}
+#new i.on{background:#ffd23e}
 #pick p{margin:6px 0 0;font-size:15px}
 #start:disabled{background:#8a9a94;cursor:default}
 #track{height:18px;border-radius:9px;background:#ffffffa6;overflow:hidden}
@@ -65,11 +70,14 @@ footer{background:#1f7a4d;color:#fff;padding:0 16px 20px;text-align:center}
 <div><dt>Bez błędu z rzędu</dt><dd id="sRow"></dd></div>
 </dl>
 <div id="play">
-<fieldset id="pick"><legend>Przez jakie liczby mnożymy?</legend>
+<fieldset id="pick"><legend>Wybierz tryb i liczby</legend>
+<div id="modes"><button id="mTest" type="button">Powtórka</button><button id="mLearn" type="button">Nauka</button></div>
+<p id="hint"></p>
 <div id="nums"></div>
 <button id="all" type="button"></button>
-<p id="warn">Zmiana liczb zeruje błędy i serię.</p>
+<p id="warn">Zmiana liczb lub trybu zeruje błędy i serię.</p>
 </fieldset>
+<p id="new" hidden><span id="newQ"></span><i></i><i></i><i></i></p>
 <div id="eq"><span id="q"></span><span>=</span><input id="ans" type="text" inputmode="numeric" autocomplete="off" aria-label="Wynik"></div>
 <div id="track" aria-hidden="true"><div id="bar"></div></div>
 <p id="msg" role="status"></p>
@@ -80,7 +88,7 @@ footer{background:#1f7a4d;color:#fff;padding:0 16px 20px;text-align:center}
 <footer>
 <ul id="meadow"></ul>
 <p id="count"></p>
-<button id="stop" type="button" hidden>Zmień liczby</button>
+<button id="stop" type="button" hidden>Zmień ustawienia</button>
 <button id="reset" type="button" hidden>Zacznij od nowa</button>
 <button id="clear" type="button" hidden>Wyczyść statystyki</button>
 </footer>
@@ -90,27 +98,33 @@ const LIMIT=4000;                    // czas na odpowiedź w ms
 const $=i=>document.getElementById(i), play=$('play'), ans=$('ans'), bar=$('bar');
 const KEY='quiz-mnozenie-4';
 // tables: wybrane liczby; done i misses: działania jako „7x4”
+// mode: test = powtórka, learn = nauka; hits: dobre odpowiedzi z rzędu na najnowsze działanie w nauce
 // err: błędy w tej sesji; prevN i prevErr: poprzednie sesje; row: sesje bezbłędne z rzędu
-const ZERO={tables:[4],done:[],misses:{},tries:0,err:0,ended:false,prevN:0,prevErr:0,row:0};
+const ZERO={tables:[4],mode:'test',hits:0,done:[],misses:{},tries:0,err:0,ended:false,prevN:0,prevErr:0,row:0};
 let S=structuredClone(ZERO), cur={a:0,b:0}, last='', phase='idle', t0=0, raf=0, tm=0;
 const leaf=a=>`<g transform="rotate(${a} 50 42)"><path d="M50 42C30 32 24 12 37 7c7-3 12 2 13 7 1-5 6-10 13-7 13 5 7 25-13 35Z" fill="#8fe06a"/><path d="M50 42C62 34 72 20 68 10 74 18 68 34 50 42Z" fill="#5fc04b"/><path d="M50 40V20" stroke="#d9f7b8" stroke-width="2" stroke-linecap="round"/></g>`;
 const TEN=[1,2,3,4,5,6,7,8,9,10];
 const key=q=>q.a+'x'+q.b, val=()=>cur.a*cur.b, show=k=>k.replace('x',' × ');
 const all=()=>S.tables.flatMap(b=>TEN.map(a=>({a,b})));
+const NEED=3;                         // tyle dobrych odpowiedzi na nowe działanie, bez błędu po drodze
+const learn=()=>S.mode==='learn', fresh=()=>all()[S.done.length];   // w nauce done to opanowane działania po kolei
+let bag=[];                           // kolejność w trójce pytań: 2 razy nowe, 1 raz już nauczone
 const plant=`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 42Q56 72 48 100" fill="none" stroke="#8fe06a" stroke-width="5" stroke-linecap="round"/><circle class="bud" cx="50" cy="42" r="8" fill="#8fe06a"/><g class="leaf">${[45,135,225,315].map(leaf).join('')}</g></svg>`;
 $('nums').innerHTML=TEN.map(n=>`<button type="button" id="n${n}" data-n="${n}">${n}</button>`).join('');
 // jedna liczba: duże podpisane koniczyny; kilka liczb: rząd dziesięciu koniczyn na każdą
 function layout(){
-  const t=S.tables, many=t.length>1;
+  const t=S.tables, many=t.length>1, head=learn()?'Nauka mnożenia':'Mnożenie';
   $('meadow').className=many?'many':'';
   $('meadow').innerHTML=many?t.map(b=>`<li id="r${b}"><b>× ${b}</b>${TEN.map(a=>`<i id="k${a}x${b}">${plant}</i>`).join('')}</li>`).join('')
     :t.map(b=>TEN.map(a=>`<li id="k${a}x${b}">${plant}<span>${a} × ${b}</span></li>`).join('')).join('');
-  $('title').textContent=!t.length?'Mnożenie':t.length===10?'Mnożenie przez liczby od 1 do 10':'Mnożenie przez '+(many?t.slice(0,-1).join(', ')+' i ':'')+t[t.length-1];
+  $('title').textContent=!t.length?head:t.length===10?head+' przez liczby od 1 do 10':head+' przez '+(many?t.slice(0,-1).join(', ')+' i ':'')+t[t.length-1];
   for(const n of TEN)$('n'+n).setAttribute('aria-pressed',t.includes(n));
+  $('mTest').setAttribute('aria-pressed',!learn());$('mLearn').setAttribute('aria-pressed',learn());
+  $('hint').textContent=learn()?'Działania dochodzą po jednym, gdy nowe uda się 3 razy bez błędu. Starsze wracają w miksie.':'Wszystkie działania losowo, aż każde będzie zaliczone.';
   $('all').textContent=t.length===10?'Odznacz wszystkie':'Zaznacz wszystkie';
 }
-// inny zestaw liczb to nowy start: błędy, sesje i seria od zera
-function choose(t){S={...structuredClone(ZERO),tables:t.sort((x,y)=>x-y)};last='';save();layout();idle()}
+// inny zestaw liczb lub inny tryb to nowy start: błędy, sesje i seria od zera
+function choose(t,mode=S.mode){S={...structuredClone(ZERO),tables:t.sort((x,y)=>x-y),mode};last='';bag=[];save();layout();idle()}
 
 // ---- odpowiedzi głosem ----
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -246,7 +260,7 @@ const pl=(n,a,b,c)=>`${n}\u00a0${n===1?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:
 const errs=n=>pl(n,'błąd','błędy','błędów'), sess=n=>pl(n,'sesja','sesje','sesji');
 function archive(){                 // zamyka bieżącą sesję i dolicza ją do poprzednich
   if(S.tries){S.prevN++;S.prevErr+=S.err}
-  S={...S,done:[],misses:{},tries:0,err:0,ended:false};save();
+  S={...S,done:[],misses:{},tries:0,err:0,hits:0,ended:false};bag=[];save();
 }
 const look=c=>play.className=c;
 const msg=t=>$('msg').textContent=t;
@@ -256,7 +270,9 @@ function paint(){
   if(S.tables.length>1)for(const b of S.tables)$('r'+b).classList.toggle('full',TEN.every(a=>S.done.includes(a+'x'+b)));
   $('pick').hidden=!set;$('eq').hidden=$('track').hidden=set;$('stop').hidden=set;
   $('start').disabled=!qs.length;$('warn').hidden=!(S.tries||S.prevN);
-  $('count').textContent=`Zaliczone: ${S.done.length} z ${qs.length}`;
+  $('count').textContent=`${learn()?'Opanowane':'Zaliczone'}: ${S.done.length} z ${qs.length}`;
+  const f=learn()&&!set&&fresh();$('new').hidden=!f;
+  if(f){$('newQ').textContent=`Nowe: ${show(key(f))}`;$('new').querySelectorAll('i').forEach((e,i)=>e.classList.toggle('on',i<S.hits))}
   $('reset').hidden=set;
   $('mic').hidden=!(LOCAL||SR)||!$('reset').hidden;$('mic').setAttribute('aria-pressed',voice);$('mic').textContent=voice?'Odpowiedzi głosem: włączone':'Odpowiedzi głosem: wyłączone';
   $('sNow').textContent=errs(S.err);$('sPrev').textContent=`${sess(S.prevN)}, ${errs(S.prevErr)}`;$('sRow').textContent=sess(S.row);
@@ -280,9 +296,18 @@ function ready(first){
 // następne działanie pojawia się dopiero, gdy mikrofon już słucha
 function go(){if(!voice)return next();phase='wait';listen(next)}
 function next(){
-  const left=all().filter(q=>!S.done.includes(key(q)));
-  const pool=left.length>1?left.filter(q=>key(q)!==last):left;
-  cur=pool[Math.floor(Math.random()*pool.length)];last=key(cur);
+  const pick=p=>p[Math.floor(Math.random()*p.length)];
+  if(learn()){
+    // nowe działanie pada 2 razy częściej niż nauczone: w każdej trójce pytań 2 nowe i 1 nauczone, w losowej kolejności
+    const old=all().slice(0,S.done.length), pool=old.length>1?old.filter(q=>key(q)!==last):old;
+    if(!bag.length){bag=[1,1,1];bag[Math.floor(Math.random()*3)]=0}
+    const isNew=bag.pop()||!old.length;
+    cur=isNew?fresh():pick(pool);
+  }else{
+    const left=all().filter(q=>!S.done.includes(key(q)));
+    cur=pick(left.length>1?left.filter(q=>key(q)!==last):left);
+  }
+  last=key(cur);
   phase='ask';heard=unsure=false;guess=null;look('');ans.value='';bar.className='';msg('');clearTimeout(sure);
   $('q').textContent=show(last);if(voice&&LOCAL)startLocal();t0=performance.now();tick();
 }
@@ -299,19 +324,26 @@ function tick(){
 function unheard(){halt();mute();phase='show';look('late');ans.value='?';msg('Nie dosłyszałem. To działanie jeszcze wróci.');tm=setTimeout(go,1800)}
 // jedna próba to najwyżej jeden błąd: zły wynik albo brak wyniku w czasie
 function miss(v){
-  halt();mute();phase='show';S.tries++;S.err++;S.row=0;S.misses[last]=(S.misses[last]||0)+1;save();paint();
+  halt();mute();phase='show';S.tries++;S.err++;S.row=0;S.hits=0;S.misses[last]=(S.misses[last]||0)+1;save();paint();
   if(!v)bar.style.transform='scaleX(0)';look(v?'bad':'late');ans.value=val();
   msg(`${v?`${voice?'Odpowiedź':'Wpisano'} ${v}, to błąd.`:'Czas minął.'} ${show(last)} = ${val()}, jeszcze wróci!`);tm=setTimeout(go,2500);
 }
 function pass(){
-  halt();mute();phase='show';S.tries++;S.done.push(last);if(S.done.length===all().length){S.ended=true;if(!S.err)S.row++}save();look('ok');msg('Dobrze!');paint();
-  tm=setTimeout(S.ended?end:go,800);
+  halt();mute();phase='show';S.tries++;
+  let t='Dobrze!';
+  if(!learn())S.done.push(last);
+  else if(last===key(fresh())&&++S.hits===NEED){
+    S.done.push(last);S.hits=0;bag=[];
+    if(fresh())t=`Brawo! Dochodzi nowe działanie: ${show(key(fresh()))}`;
+  }
+  if(S.done.length===all().length){S.ended=true;if(!S.err)S.row++}save();look('ok');msg(t);paint();
+  tm=setTimeout(S.ended?end:go,t==='Dobrze!'?800:1800);
 }
 function end(){
   closeMic();
   phase='end';look('ok');
   const m=Object.keys(S.misses).sort((x,y)=>S.misses[y]-S.misses[x]), more=m.length-8;   // najpierw najczęściej mylone
-  msg(m.length?`Brawo, wszystkie zaliczone! Warto powtórzyć: ${m.slice(0,8).map(show).join(', ')}${more>0?` i jeszcze ${more}`:''}.`:`Brawo! Wszystkie ${S.done.length} zaliczone za pierwszym razem!`);
+  msg(m.length?`Brawo, wszystkie ${learn()?'opanowane':'zaliczone'}! Warto powtórzyć: ${m.slice(0,8).map(show).join(', ')}${more>0?` i jeszcze ${more}`:''}.`:`Brawo! Wszystkie ${S.done.length} ${learn()?'opanowane bez błędu':'zaliczone za pierwszym razem'}!`);
   $('start').textContent='Jeszcze raz';$('start').hidden=false;ans.blur();paint();
 }
 ans.addEventListener('input',()=>{
@@ -332,13 +364,15 @@ $('nums').addEventListener('click',e=>{
   if(n)choose(S.tables.includes(n)?S.tables.filter(x=>x!==n):[...S.tables,n]);
 });
 $('all').addEventListener('click',()=>choose(S.tables.length===10?[]:[...TEN]));
+$('mTest').addEventListener('click',()=>learn()&&choose(S.tables,'test'));
+$('mLearn').addEventListener('click',()=>learn()||choose(S.tables,'learn'));
 $('mic').addEventListener('click',()=>{
   voice=!voice;try{localStorage.setItem(KEY+'-glos',voice?'1':'0')}catch{}
   if(phase==='end')paint();else idle();
 });
 $('clear').addEventListener('click',e=>{
   if(e.target.textContent!=='Na pewno wyczyścić?'){e.target.textContent='Na pewno wyczyścić?';return}
-  S={...structuredClone(ZERO),tables:S.tables};save();idle();$('start').focus();
+  S={...structuredClone(ZERO),tables:S.tables,mode:S.mode};save();idle();$('start').focus();
 });
 // ukryta karta: działanie nie przepada, runda rusza ponownie po powrocie
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase!=='idle'&&phase!=='end'&&!S.ended)idle()});

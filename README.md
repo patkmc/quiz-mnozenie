@@ -1,6 +1,6 @@
 # Quiz mnożenia
 
-Strona z quizem: mnożenie przez wybrane liczby od 1 do 10 (jedną lub kilka), 4 sekundy na odpowiedź, wynik wpisany lub powiedziany.
+Strona z quizem: mnożenie przez wybrane liczby od 1 do 10 (jedną lub kilka), 4 sekundy na odpowiedź, wynik wpisany lub powiedziany. Tryb powtórki losuje wszystkie działania, a tryb nauki dokłada je po jednym.
 
 Rozpoznawanie mowy działa w całości w przeglądarce, nagranie nie opuszcza urządzenia.
 
