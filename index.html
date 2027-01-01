@@ -108,7 +108,8 @@ const key=q=>q.a+'x'+q.b, val=()=>cur.a*cur.b, show=k=>k.replace('x',' × ');
 const all=()=>S.tables.flatMap(b=>TEN.map(a=>({a,b})));
 const NEED=3;                         // tyle dobrych odpowiedzi na nowe działanie, bez błędu po drodze
 const learn=()=>S.mode==='learn', fresh=()=>all()[S.done.length];   // w nauce done to opanowane działania po kolei
-let bag=[];                           // kolejność w trójce pytań: 2 razy nowe, 1 raz już nauczone
+// losuje pozycję na liście: działania 0..n-1 są nauczone (waga 1), n to nowe (waga 2), np. 25%, 25%, 50%
+const draw=n=>Math.min(n,Math.floor(Math.random()*(n+2)));
 const plant=`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 42Q56 72 48 100" fill="none" stroke="#8fe06a" stroke-width="5" stroke-linecap="round"/><circle class="bud" cx="50" cy="42" r="8" fill="#8fe06a"/><g class="leaf">${[45,135,225,315].map(leaf).join('')}</g></svg>`;
 $('nums').innerHTML=TEN.map(n=>`<button type="button" id="n${n}" data-n="${n}">${n}</button>`).join('');
 // jedna liczba: duże podpisane koniczyny; kilka liczb: rząd dziesięciu koniczyn na każdą
@@ -124,7 +125,7 @@ function layout(){
   $('all').textContent=t.length===10?'Odznacz wszystkie':'Zaznacz wszystkie';
 }
 // inny zestaw liczb lub inny tryb to nowy start: błędy, sesje i seria od zera
-function choose(t,mode=S.mode){S={...structuredClone(ZERO),tables:t.sort((x,y)=>x-y),mode};last='';bag=[];save();layout();idle()}
+function choose(t,mode=S.mode){S={...structuredClone(ZERO),tables:t.sort((x,y)=>x-y),mode};last='';save();layout();idle()}
 
 // ---- odpowiedzi głosem ----
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -260,7 +261,7 @@ const pl=(n,a,b,c)=>`${n}\u00a0${n===1?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:
 const errs=n=>pl(n,'błąd','błędy','błędów'), sess=n=>pl(n,'sesja','sesje','sesji');
 function archive(){                 // zamyka bieżącą sesję i dolicza ją do poprzednich
   if(S.tries){S.prevN++;S.prevErr+=S.err}
-  S={...S,done:[],misses:{},tries:0,err:0,hits:0,ended:false};bag=[];save();
+  S={...S,done:[],misses:{},tries:0,err:0,hits:0,ended:false};save();
 }
 const look=c=>play.className=c;
 const msg=t=>$('msg').textContent=t;
@@ -298,11 +299,7 @@ function go(){if(!voice)return next();phase='wait';listen(next)}
 function next(){
   const pick=p=>p[Math.floor(Math.random()*p.length)];
   if(learn()){
-    // nowe działanie pada 2 razy częściej niż nauczone: w każdej trójce pytań 2 nowe i 1 nauczone, w losowej kolejności
-    const old=all().slice(0,S.done.length), pool=old.length>1?old.filter(q=>key(q)!==last):old;
-    if(!bag.length){bag=[1,1,1];bag[Math.floor(Math.random()*3)]=0}
-    const isNew=bag.pop()||!old.length;
-    cur=isNew?fresh():pick(pool);
+    cur=all()[draw(S.done.length)];
   }else{
     const left=all().filter(q=>!S.done.includes(key(q)));
     cur=pick(left.length>1?left.filter(q=>key(q)!==last):left);
@@ -327,7 +324,7 @@ function miss(v){
   halt();mute();phase='show';S.tries++;S.err++;S.row=0;S.hits=0;
   // nauka: błąd w nauczonym działaniu cofa do niego, a wszystkie późniejsze znikają z listy
   const i=learn()?S.done.indexOf(last):-1, back=i>=0;
-  if(back){S.done.length=i;bag=[]}
+  if(back)S.done.length=i;
   S.misses[last]=(S.misses[last]||0)+1;save();paint();
   if(!v)bar.style.transform='scaleX(0)';look(v?'bad':'late');ans.value=val();
   msg(`${v?`${voice?'Odpowiedź':'Wpisano'} ${v}, to błąd.`:'Czas minął.'} ${show(last)} = ${val()}${back?'. Wracamy do nauki tego działania.':', jeszcze wróci!'}`);tm=setTimeout(go,2500);
@@ -337,7 +334,7 @@ function pass(){
   let t='Dobrze!';
   if(!learn())S.done.push(last);
   else if(last===key(fresh())&&++S.hits===NEED){
-    S.done.push(last);S.hits=0;bag=[];
+    S.done.push(last);S.hits=0;
     if(fresh())t=`Brawo! Dochodzi nowe działanie: ${show(key(fresh()))}`;
   }
   if(S.done.length===all().length){S.ended=true;if(!S.err)S.row++}save();look('ok');msg(t);paint();
