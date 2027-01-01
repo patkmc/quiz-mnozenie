@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8">
-<title>Quiz mnożenia przez 4</title>
-<meta name="claude:search" content="Quiz z tabliczki mnożenia przez 4 dla dzieci, od 1 × 4 do 10 × 4. Pokazuje jedno działanie naraz, a na wpisanie wyniku są 4 sekundy. Odpowiedź można wpisać albo powiedzieć po polsku do mikrofonu. Niezaliczone działania wracają losowo, aż zakwitnie wszystkie dziesięć czterolistnych koniczyn na łące. Liczy błędy w sesji, sumę błędów z poprzednich sesji i sesje bezbłędne z rzędu. Gra edukacyjna, trening mnożenia, multiplication quiz.">
+<title>Quiz mnożenia</title>
+<meta name="claude:search" content="Quiz z tabliczki mnożenia dla dzieci. Wybiera się od 1 do 10 liczb, a quiz sprawdza mnożenie przez nie, od 1 razy liczba do 10 razy liczba. Pokazuje jedno działanie naraz, na wynik są 4 sekundy, można go wpisać albo powiedzieć po polsku do mikrofonu. Niezaliczone działania wracają losowo, aż zakwitną wszystkie koniczyny na łące. Liczy błędy w sesji, w poprzednich sesjach i sesje bez błędu z rzędu. Trening mnożenia, multiplication quiz.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
 <style>
@@ -18,41 +18,58 @@ h1{font-size:21px;font-weight:700;margin:0;line-height:1.2}
 #stats dd{margin:auto 0 0;font-weight:800;font-size:18px;line-height:1.25}
 #play{margin:auto;width:100%;max-width:560px}
 #eq{display:flex;justify-content:center;align-items:center;gap:.2em;font-size:clamp(52px,14vw,92px);font-weight:800;line-height:1.1;white-space:nowrap;margin:8px 0}
-#ans{width:1.75em;height:1.3em;padding:0;font:inherit;line-height:1;text-align:center;color:inherit;background:#fff;border:4px solid #12352a;border-radius:.25em;outline-offset:3px}
+#ans{width:2.05em;height:1.3em;padding:0;font:inherit;line-height:1;text-align:center;color:inherit;background:#fff;border:4px solid #12352a;border-radius:.25em;outline-offset:3px}
 #ans:focus-visible{outline:4px solid #ffd23e}
 .bad #ans{color:#c2184b;border-color:#c2184b}
 .ok #ans{background:#d5f5c4;border-color:#1f7a4d}
 .late #ans{background:#fff0b8}
+#pick{border:0;margin:14px 0 4px;padding:0}
+#pick legend{padding:0;margin:0 auto 8px;font-weight:700;font-size:20px}
+#nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:420px;margin:0 auto 8px}
+#pick button{background:#fff;color:#12352a;padding:0;min-height:48px;border-radius:14px}
+@media(hover:hover){#pick button:not([aria-pressed=true]):hover{background:#fff0b8}}
+#pick button[aria-pressed=true]{background:#12352a;color:#fff}
+#pick #all{font-size:16px;min-height:44px;padding:4px 20px;border-radius:22px}
+#pick p{margin:6px 0 0;font-size:15px}
+#start:disabled{background:#8a9a94;cursor:default}
 #track{height:18px;border-radius:9px;background:#ffffffa6;overflow:hidden}
 #bar{height:100%;background:#ffd23e;border-radius:9px;transform-origin:left;transform:scaleX(1)}
 #bar.low{background:#f0578a}
 #msg{min-height:1.4em;margin:8px 0;font-size:20px;font-weight:700}
 button{font:inherit;font-weight:800;font-size:22px;min-height:52px;padding:6px 32px;border:0;border-radius:26px;background:#d92d6b;color:#fff;cursor:pointer}
-button:hover{background:#bd2058}button:focus-visible{outline:4px solid #12352a;outline-offset:3px}
+@media(hover:hover){button:hover{background:#bd2058}}button:focus-visible{outline:4px solid #12352a;outline-offset:3px}
 #mic{display:block;margin:12px auto 0;font-size:16px;min-height:44px;padding:4px 20px;background:#fff;color:#12352a}
-#mic:hover{background:#fff0b8}
+@media(hover:hover){#mic:not([aria-pressed=true]):hover{background:#fff0b8}}
 #mic[aria-pressed=true]{background:#ffd23e}
-#reset,#clear{font-size:16px;min-height:44px;padding:4px 20px;background:none;color:#fff;border:2px solid #ffffff99}
+#reset,#stop,#clear{margin:0 2px 8px;font-size:16px;min-height:44px;padding:4px 20px;background:none;color:#fff;border:2px solid #ffffff99}
 footer{background:#1f7a4d;color:#fff;padding:0 16px 20px;text-align:center}
 #meadow{list-style:none;margin:0 auto 12px;padding:0;max-width:760px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px 6px}
 #meadow svg{display:block;width:100%;height:clamp(64px,13vw,104px);overflow:visible}
 #meadow span{font-weight:700;font-size:16px}
+#meadow.many{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:4px 28px}
+#meadow.many li{display:grid;grid-template-columns:44px repeat(10,minmax(0,1fr));align-items:center;text-align:left}
+#meadow.many svg{height:32px}
 .leaf{transform:scale(0);transform-origin:50px 42px;transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
 .done .leaf{transform:scale(1)}.done .bud{opacity:0}
-.done span{color:#ffe27a}
+.done span,.full b{color:#ffe27a}
 #count{margin:0 0 12px;font-weight:700}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.leaf{transition:none}}
 </style></head><body>
 <main>
 <svg class="hill" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 9Q25-3 55 8T100 4V20H0Z" fill="#7ccb6b"/><path d="M0 15Q30 5 60 13T100 11V20H0Z" fill="#1f7a4d"/></svg>
-<h1>Mnożenie przez 4</h1>
+<h1 id="title">Mnożenie</h1>
 <dl id="stats">
 <div><dt>Ta sesja</dt><dd id="sNow"></dd></div>
 <div><dt>Poprzednie sesje</dt><dd id="sPrev"></dd></div>
 <div><dt>Bez błędu z rzędu</dt><dd id="sRow"></dd></div>
 </dl>
 <div id="play">
+<fieldset id="pick"><legend>Przez jakie liczby mnożymy?</legend>
+<div id="nums"></div>
+<button id="all" type="button"></button>
+<p id="warn">Zmiana liczb zeruje błędy i serię.</p>
+</fieldset>
 <div id="eq"><span id="q"></span><span>=</span><input id="ans" type="text" inputmode="numeric" autocomplete="off" aria-label="Wynik"></div>
 <div id="track" aria-hidden="true"><div id="bar"></div></div>
 <p id="msg" role="status"></p>
@@ -63,20 +80,37 @@ footer{background:#1f7a4d;color:#fff;padding:0 16px 20px;text-align:center}
 <footer>
 <ul id="meadow"></ul>
 <p id="count"></p>
+<button id="stop" type="button" hidden>Zmień liczby</button>
 <button id="reset" type="button" hidden>Zacznij od nowa</button>
 <button id="clear" type="button" hidden>Wyczyść statystyki</button>
 </footer>
 <script>
 {
-const B=4, LIMIT=4000;               // tabliczka i czas na odpowiedź w ms
+const LIMIT=4000;                    // czas na odpowiedź w ms
 const $=i=>document.getElementById(i), play=$('play'), ans=$('ans'), bar=$('bar');
 const KEY='quiz-mnozenie-4';
+// tables: wybrane liczby; done i misses: działania jako „7x4”
 // err: błędy w tej sesji; prevN i prevErr: poprzednie sesje; row: sesje bezbłędne z rzędu
-const ZERO={done:[],misses:{},tries:0,err:0,ended:false,prevN:0,prevErr:0,row:0};
-let S=structuredClone(ZERO), cur=0, last=0, phase='idle', t0=0, raf=0, tm=0;
+const ZERO={tables:[4],done:[],misses:{},tries:0,err:0,ended:false,prevN:0,prevErr:0,row:0};
+let S=structuredClone(ZERO), cur={a:0,b:0}, last='', phase='idle', t0=0, raf=0, tm=0;
 const leaf=a=>`<g transform="rotate(${a} 50 42)"><path d="M50 42C30 32 24 12 37 7c7-3 12 2 13 7 1-5 6-10 13-7 13 5 7 25-13 35Z" fill="#8fe06a"/><path d="M50 42C62 34 72 20 68 10 74 18 68 34 50 42Z" fill="#5fc04b"/><path d="M50 40V20" stroke="#d9f7b8" stroke-width="2" stroke-linecap="round"/></g>`;
-$('meadow').innerHTML=Array.from({length:10},(_,i)=>`<li id="k${i+1}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 42Q56 72 48 100" fill="none" stroke="#8fe06a" stroke-width="5" stroke-linecap="round"/><circle class="bud" cx="50" cy="42" r="8" fill="#8fe06a"/><g class="leaf">${[45,135,225,315].map(leaf).join('')}</g></svg><span>${i+1} × ${B}</span></li>`).join('');
-
+const TEN=[1,2,3,4,5,6,7,8,9,10];
+const key=q=>q.a+'x'+q.b, val=()=>cur.a*cur.b, show=k=>k.replace('x',' × ');
+const all=()=>S.tables.flatMap(b=>TEN.map(a=>({a,b})));
+const plant=`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 42Q56 72 48 100" fill="none" stroke="#8fe06a" stroke-width="5" stroke-linecap="round"/><circle class="bud" cx="50" cy="42" r="8" fill="#8fe06a"/><g class="leaf">${[45,135,225,315].map(leaf).join('')}</g></svg>`;
+$('nums').innerHTML=TEN.map(n=>`<button type="button" id="n${n}" data-n="${n}">${n}</button>`).join('');
+// jedna liczba: duże podpisane koniczyny; kilka liczb: rząd dziesięciu koniczyn na każdą
+function layout(){
+  const t=S.tables, many=t.length>1;
+  $('meadow').className=many?'many':'';
+  $('meadow').innerHTML=many?t.map(b=>`<li id="r${b}"><b>× ${b}</b>${TEN.map(a=>`<i id="k${a}x${b}">${plant}</i>`).join('')}</li>`).join('')
+    :t.map(b=>TEN.map(a=>`<li id="k${a}x${b}">${plant}<span>${a} × ${b}</span></li>`).join('')).join('');
+  $('title').textContent=!t.length?'Mnożenie':t.length===10?'Mnożenie przez liczby od 1 do 10':'Mnożenie przez '+(many?t.slice(0,-1).join(', ')+' i ':'')+t[t.length-1];
+  for(const n of TEN)$('n'+n).setAttribute('aria-pressed',t.includes(n));
+  $('all').textContent=t.length===10?'Odznacz wszystkie':'Zaznacz wszystkie';
+}
+// inny zestaw liczb to nowy start: błędy, sesje i seria od zera
+function choose(t){S={...structuredClone(ZERO),tables:t.sort((x,y)=>x-y)};last='';save();layout();idle()}
 
 // ---- odpowiedzi głosem ----
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -84,7 +118,7 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 // Gdzie indziej (plik, claude.ai) zostaje usługa mowy przeglądarki.
 const LOCAL=/(\.github\.io|^localhost|^127\.0\.0\.1)$/.test(location.hostname)&&!!navigator.mediaDevices&&!!window.AudioContext&&!!window.WebAssembly;
 const MODEL='mowa/model-pl-1.tar.gz';
-let voice=false, rec=null, heard=false, guess=null, sure=0, micT=0;
+let voice=false, rec=null, heard=false, unsure=false, guess=null, sure=0, micT=0;
 try{voice=(LOCAL||!!SR)&&localStorage.getItem(KEY+'-glos')==='1'}catch{}
 const NUM={zero:0,jeden:1,dwa:2,trzy:3,cztery:4,piec:5,szesc:6,siedem:7,osiem:8,dziewiec:9,dziesiec:10,jedenascie:11,dwanascie:12,trzynascie:13,czternascie:14,pietnascie:15,szesnascie:16,siedemnascie:17,osiemnascie:18,dziewietnascie:19,dwadziescia:20,trzydziesci:30,czterdziesci:40,piecdziesiat:50,szescdziesiat:60,siedemdziesiat:70,osiemdziesiat:80,dziewiecdziesiat:90,sto:100};
 // ostatnia liczba w wypowiedzi; „trzy razy cztery to dwanaście” daje 12, samo „trzy razy cztery” nic
@@ -105,9 +139,15 @@ function mute(){gen++;if(kal){kal.remove();kal=null}clearTimeout(sure);clearTime
 // ---- rozpoznawanie na urządzeniu (Vosk) ----
 let gen=0, kal=null, model=null, mic=null, micId=0;
 const word=n=>Object.keys(NUM).find(k=>NUM[k]===n);
-const PL={piec:'pięć',szesc:'sześć',dziewiec:'dziewięć',dziesiec:'dziesięć',jedenascie:'jedenaście',dwanascie:'dwanaście',trzynascie:'trzynaście',czternascie:'czternaście',pietnascie:'piętnaście',szesnascie:'szesnaście',siedemnascie:'siedemnaście',osiemnascie:'osiemnaście',dziewietnascie:'dziewiętnaście',dwadziescia:'dwadzieścia',trzydziesci:'trzydzieści',czterdziesci:'czterdzieści',piecdziesiat:'pięćdziesiąt'};
+const PL={piec:'pięć',szesc:'sześć',dziewiec:'dziewięć',dziesiec:'dziesięć',jedenascie:'jedenaście',dwanascie:'dwanaście',trzynascie:'trzynaście',czternascie:'czternaście',pietnascie:'piętnaście',szesnascie:'szesnaście',siedemnascie:'siedemnaście',osiemnascie:'osiemnaście',dziewietnascie:'dziewiętnaście',dwadziescia:'dwadzieścia',trzydziesci:'trzydzieści',czterdziesci:'czterdzieści',piecdziesiat:'pięćdziesiąt',szescdziesiat:'sześćdziesiąt',siedemdziesiat:'siedemdziesiąt',osiemdziesiat:'osiemdziesiąt',dziewiecdziesiat:'dziewięćdziesiąt'};
 const say=n=>{const f=k=>PL[word(k)]||word(k);return n<=20||n%10===0?f(n):f(n-n%10)+' '+f(n%10)};
-const GRAMMAR=JSON.stringify([...Array.from({length:51},(_,n)=>say(n)),...Array.from({length:10},(_,i)=>say(i+1)+' razy '+say(B)),'to','równa się','[unk]']);
+// słownik na jedno działanie: liczby 1–100, treść działania i lekka przewaga dobrego wyniku
+function grammar(){
+  const good=val(), pairs=TEN.filter(a=>good%a===0&&good/a<=10).map(a=>say(a)+' razy '+say(good/a));
+  return JSON.stringify([...Array.from({length:100},(_,n)=>say(n+1)),...pairs,say(good),say(good),...(good===3||good===100?[]:['to']),'równa się','[unk]']);   // „to” myli się z „trzy” i „sto”
+}
+// te liczby model myli mimo wyraźnej wymowy, więc na korzyść dziecka liczą się jako dobry wynik
+const SIMILAR={6:30,7:1,14:17,60:50};
 function closeMic(){micId++;if(mic){mic.stream?.getTracks().forEach(t=>t.stop());mic.ctx.close();mic=null}}
 async function loadModel(){
   if(model)return;
@@ -140,21 +180,24 @@ async function openMic(){
   await mic.ready;
   await (loading??=loadModel().catch(e=>{loading=null;throw e}));
 }
+// rusza razem z działaniem, bo słownik zależy od wyniku
+function startLocal(){
+  const k=kal=new model.KaldiRecognizer(mic.ctx.sampleRate,grammar());k.setWords(true);
+  const got=(text,isFinal)=>{
+    text=text.replace(/\[unk\]/g,'').trim();
+    if(kal===k&&phase==='ask'&&text)hear({results:[Object.assign([{transcript:text}],{isFinal})]});
+  };
+  k.on('partialresult',m=>got(m.result.partial,false));
+  k.on('result',m=>{
+    const w=(m.result.result||[]).filter(x=>x.word!=='[unk]');
+    if(w.length&&(parse(m.result.text)===val()||Math.min(...w.map(x=>x.conf))>=.6))got(m.result.text,true);  // niepewne szumy pomijamy
+    else if(kal===k){if(w.length)unsure=true;guess=null;clearTimeout(sure)}
+  });
+}
 function listenLocal(onReady){
   mute();const my=gen;
   openMic().then(()=>{
     if(my!==gen)return;
-    const k=kal=new model.KaldiRecognizer(mic.ctx.sampleRate,GRAMMAR);k.setWords(true);
-    const got=(text,isFinal)=>{
-      text=text.replace(/\[unk\]/g,'').trim();
-      if(kal===k&&phase==='ask'&&text)hear({results:[Object.assign([{transcript:text}],{isFinal})]});
-    };
-    k.on('partialresult',m=>got(m.result.partial,false));
-    k.on('result',m=>{
-      const w=(m.result.result||[]).filter(x=>x.word!=='[unk]');
-      if(w.length&&Math.min(...w.map(x=>x.conf))>=.6)got(m.result.text,true);  // niepewne szumy pomijamy
-      else if(kal===k){guess=null;clearTimeout(sure)}
-    });
     onReady?.();
   }).catch(e=>{
     if(my!==gen)return;
@@ -185,17 +228,17 @@ function listen(onReady,first){
 }
 function noMic(t){idle();msg(t)}
 function hear(e){
-  const good=cur*B, last=e.results[e.results.length-1];
-  const all=Array.from(e.results,q=>q[0].transcript).join(' ');
-  if(!all.trim())return;
+  const good=val(), last=e.results[e.results.length-1];
+  const text=Array.from(e.results,q=>q[0].transcript).join(' ');
+  if(!text.trim())return;
   heard=true;clearTimeout(sure);
-  const alts=[parse(all),...Array.from(last,a=>parse(a.transcript))].filter(n=>n!==null);
+  const alts=[parse(text),...Array.from(last,a=>parse(a.transcript))].filter(n=>n!==null).map(n=>LOCAL&&SIMILAR[good]===n?good:n);
   if(!alts.length){guess=null;return}
   guess=alts[0];
   const ok=()=>{ans.value=good;pass()};
   if(last.isFinal)return alts.includes(good)?ok():miss(guess);
-  // „dwadzieścia” może być początkiem „dwadzieścia osiem”, więc chwilę czekamy
-  if(guess===good)sure=setTimeout(()=>{if(phase==='ask')ok()},good%20===0?800:350);
+  // „dwadzieścia” może być początkiem „dwadzieścia osiem”, podobnie inne dziesiątki, więc chwilę czekamy
+  if(guess===good)sure=setTimeout(()=>{if(phase==='ask')ok()},good>=20&&good<100&&good%10===0?800:350);
 }
 
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
@@ -208,24 +251,28 @@ function archive(){                 // zamyka bieżącą sesję i dolicza ją do
 const look=c=>play.className=c;
 const msg=t=>$('msg').textContent=t;
 function paint(){
-  for(let n=1;n<=10;n++)$('k'+n).classList.toggle('done',S.done.includes(n));
-  $('count').textContent=`Zaliczone: ${S.done.length} z 10`;
-  $('reset').hidden=phase==='idle'||phase==='end';
+  const set=phase==='idle'||phase==='end', qs=all();
+  for(const q of qs)$('k'+key(q)).classList.toggle('done',S.done.includes(key(q)));
+  if(S.tables.length>1)for(const b of S.tables)$('r'+b).classList.toggle('full',TEN.every(a=>S.done.includes(a+'x'+b)));
+  $('pick').hidden=!set;$('eq').hidden=$('track').hidden=set;$('stop').hidden=set;
+  $('start').disabled=!qs.length;$('warn').hidden=!(S.tries||S.prevN);
+  $('count').textContent=`Zaliczone: ${S.done.length} z ${qs.length}`;
+  $('reset').hidden=set;
   $('mic').hidden=!(LOCAL||SR)||!$('reset').hidden;$('mic').setAttribute('aria-pressed',voice);$('mic').textContent=voice?'Odpowiedzi głosem: włączone':'Odpowiedzi głosem: wyłączone';
   $('sNow').textContent=errs(S.err);$('sPrev').textContent=`${sess(S.prevN)}, ${errs(S.prevErr)}`;$('sRow').textContent=sess(S.row);
   $('clear').hidden=!$('reset').hidden||!(S.tries||S.prevN);$('clear').textContent='Wyczyść statystyki';
 }
 function halt(){cancelAnimationFrame(raf);clearTimeout(tm)}
 function idle(){
-  halt();mute();closeMic();phase='idle';look('');$('q').textContent=`? × ${B}`;ans.value='';bar.style.transform='';bar.className='';
-  msg(voice?'Masz 4 sekundy. Powiedz głośno sam wynik.':'Masz 4 sekundy na każdy wynik.');$('start').textContent=S.done.length||S.tries?'Graj dalej':'Start';$('start').hidden=false;paint();
+  halt();mute();closeMic();phase='idle';look('');$('q').textContent=S.tables.length===1?`? × ${S.tables[0]}`:'? × ?';ans.value='';bar.style.transform='';bar.className='';
+  msg(!S.tables.length?'Wybierz co najmniej jedną liczbę.':voice?'Masz 4 sekundy. Powiedz głośno sam wynik.':'Masz 4 sekundy na każdy wynik.');$('start').textContent=S.done.length||S.tries?'Graj dalej':'Start';$('start').hidden=false;paint();
 }
 function begin(){
   if(S.ended)archive();
-  if(!voice)ans.focus();$('start').hidden=true;ready(true);
+  $('eq').hidden=false;if(!voice)ans.focus();$('start').hidden=true;ready(true);   // pole musi być widoczne, zanim dostanie fokus
 }
 function ready(first){
-  halt();phase='wait';look('');$('q').textContent=`? × ${B}`;ans.value='';bar.style.transform='';bar.className='';
+  halt();phase='wait';look('');$('q').textContent=S.tables.length===1?`? × ${S.tables[0]}`:'? × ?';ans.value='';bar.style.transform='';bar.className='';
   msg('Uwaga…');paint();
   if(voice){msg('Czekam na mikrofon…');listen(()=>{msg('Uwaga…');tm=setTimeout(next,1000)},first)}
   else tm=setTimeout(next,1200);
@@ -233,57 +280,65 @@ function ready(first){
 // następne działanie pojawia się dopiero, gdy mikrofon już słucha
 function go(){if(!voice)return next();phase='wait';listen(next)}
 function next(){
-  const left=[1,2,3,4,5,6,7,8,9,10].filter(n=>!S.done.includes(n));
-  const pool=left.length>1?left.filter(n=>n!==last):left;
-  cur=last=pool[Math.floor(Math.random()*pool.length)];
-  phase='ask';heard=false;guess=null;look('');ans.value='';bar.className='';msg('');clearTimeout(sure);
-  $('q').textContent=`${cur} × ${B}`;t0=performance.now();tick();
+  const left=all().filter(q=>!S.done.includes(key(q)));
+  const pool=left.length>1?left.filter(q=>key(q)!==last):left;
+  cur=pool[Math.floor(Math.random()*pool.length)];last=key(cur);
+  phase='ask';heard=unsure=false;guess=null;look('');ans.value='';bar.className='';msg('');clearTimeout(sure);
+  $('q').textContent=show(last);if(voice&&LOCAL)startLocal();t0=performance.now();tick();
 }
 function tick(){
   const r=1-(performance.now()-t0)/LIMIT;
   if(r<=0){
     // rozpoznanie mowy przychodzi z opóźnieniem, więc na wynik powiedziany pod koniec czasu chwilę czekamy
-    if(!voice||performance.now()-t0>LIMIT+(heard?3000:1500))return miss(guess);
+    if(!voice||performance.now()-t0>LIMIT+(heard?3000:1500))return unsure&&guess===null?unheard():miss(guess);
     bar.style.transform='scaleX(0)';msg('Sprawdzam…');raf=requestAnimationFrame(tick);return;
   }
   bar.style.transform=`scaleX(${r})`;bar.className=r<.34?'low':'';raf=requestAnimationFrame(tick);
 }
+// padła jakaś liczba, ale niewyraźnie: to nie błąd dziecka, działanie tylko wraca później
+function unheard(){halt();mute();phase='show';look('late');ans.value='?';msg('Nie dosłyszałem. To działanie jeszcze wróci.');tm=setTimeout(go,1800)}
 // jedna próba to najwyżej jeden błąd: zły wynik albo brak wyniku w czasie
 function miss(v){
-  halt();mute();phase='show';S.tries++;S.err++;S.row=0;S.misses[cur]=(S.misses[cur]||0)+1;save();paint();
-  if(!v)bar.style.transform='scaleX(0)';look(v?'bad':'late');ans.value=cur*B;
-  msg(`${v?`${voice?'Odpowiedź':'Wpisano'} ${v}, to błąd.`:'Czas minął.'} ${cur} × ${B} = ${cur*B}, jeszcze wróci!`);tm=setTimeout(go,2500);
+  halt();mute();phase='show';S.tries++;S.err++;S.row=0;S.misses[last]=(S.misses[last]||0)+1;save();paint();
+  if(!v)bar.style.transform='scaleX(0)';look(v?'bad':'late');ans.value=val();
+  msg(`${v?`${voice?'Odpowiedź':'Wpisano'} ${v}, to błąd.`:'Czas minął.'} ${show(last)} = ${val()}, jeszcze wróci!`);tm=setTimeout(go,2500);
 }
 function pass(){
-  halt();mute();phase='show';S.tries++;S.done.push(cur);if(S.done.length===10){S.ended=true;if(!S.err)S.row++}save();look('ok');msg('Dobrze!');paint();
+  halt();mute();phase='show';S.tries++;S.done.push(last);if(S.done.length===all().length){S.ended=true;if(!S.err)S.row++}save();look('ok');msg('Dobrze!');paint();
   tm=setTimeout(S.ended?end:go,800);
 }
 function end(){
   closeMic();
-  phase='end';look('ok');$('q').textContent='10 × 4';ans.value=40;
-  const m=Object.keys(S.misses);
-  msg(m.length?`Brawo, wszystkie zaliczone! Warto powtórzyć: ${m.map(n=>`${n} × ${B}`).join(', ')}.`:'Brawo! Wszystkie 10 zaliczone za pierwszym razem!');
+  phase='end';look('ok');
+  const m=Object.keys(S.misses).sort((x,y)=>S.misses[y]-S.misses[x]), more=m.length-8;   // najpierw najczęściej mylone
+  msg(m.length?`Brawo, wszystkie zaliczone! Warto powtórzyć: ${m.slice(0,8).map(show).join(', ')}${more>0?` i jeszcze ${more}`:''}.`:`Brawo! Wszystkie ${S.done.length} zaliczone za pierwszym razem!`);
   $('start').textContent='Jeszcze raz';$('start').hidden=false;ans.blur();paint();
 }
 ans.addEventListener('input',()=>{
-  if(phase!=='ask'){ans.value=phase==='show'||phase==='end'?cur*B:'';return}
+  if(phase!=='ask'){ans.value=phase==='show'||phase==='end'?val():'';return}
   let v=ans.value.replace(/\D/g,'');
   if(performance.now()-t0>=LIMIT)return miss();
   if(ans.value!==v)ans.value=v;
-  const good=String(cur*B);
+  const good=String(val());
   if(v===good)return pass();
   if(v.length>=good.length)miss(v);             // sama pierwsza cyfra wyniku to jeszcze nie błąd
 });
 ans.addEventListener('keydown',e=>{if(e.key==='Enter'&&phase==='ask'&&ans.value)miss(ans.value)});
 $('start').addEventListener('click',begin);
-$('reset').addEventListener('click',()=>{archive();last=0;if(!voice)ans.focus();ready()});
+$('reset').addEventListener('click',()=>{archive();last='';if(!voice)ans.focus();ready()});
+$('stop').addEventListener('click',idle);
+$('nums').addEventListener('click',e=>{
+  const n=+e.target.dataset.n;
+  if(n)choose(S.tables.includes(n)?S.tables.filter(x=>x!==n):[...S.tables,n]);
+});
+$('all').addEventListener('click',()=>choose(S.tables.length===10?[]:[...TEN]));
 $('mic').addEventListener('click',()=>{
   voice=!voice;try{localStorage.setItem(KEY+'-glos',voice?'1':'0')}catch{}
   if(phase==='end')paint();else idle();
 });
 $('clear').addEventListener('click',e=>{
   if(e.target.textContent!=='Na pewno wyczyścić?'){e.target.textContent='Na pewno wyczyścić?';return}
-  S=structuredClone(ZERO);save();idle();$('start').focus();
+  S={...structuredClone(ZERO),tables:S.tables};save();idle();$('start').focus();
 });
 // ukryta karta: działanie nie przepada, runda rusza ponownie po powrocie
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase!=='idle'&&phase!=='end'&&!S.ended)idle()});
@@ -291,7 +346,9 @@ const hot=window.claude?.hot;
 hot?.snapshot?.(()=>S);
 const boot=d=>{
   let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
-  S={...structuredClone(ZERO),...(o||d||{})};if(S.ended)archive();idle();
+  o=o||d||{};
+  if(o.done&&!o.tables)o={...o,done:o.done.map(n=>n+'x4'),misses:Object.fromEntries(Object.entries(o.misses||{}).map(([n,c])=>[n+'x4',c]))};   // zapis z wersji tylko „przez 4”
+  S={...structuredClone(ZERO),...o};if(S.ended)archive();layout();idle();
 };
 hot?.ready?hot.ready(boot):boot(hot?.data);
 }

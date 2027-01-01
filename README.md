@@ -1,6 +1,6 @@
-# Quiz mnożenia przez 4
+# Quiz mnożenia
 
-Strona z quizem: działania od 1 × 4 do 10 × 4, 4 sekundy na odpowiedź, wynik wpisany lub powiedziany.
+Strona z quizem: mnożenie przez wybrane liczby od 1 do 10 (jedną lub kilka), 4 sekundy na odpowiedź, wynik wpisany lub powiedziany.
 
 Rozpoznawanie mowy działa w całości w przeglądarce, nagranie nie opuszcza urządzenia.
 
