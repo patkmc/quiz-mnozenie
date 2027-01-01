@@ -120,7 +120,7 @@ function layout(){
   $('title').textContent=!t.length?head:t.length===10?head+' przez liczby od 1 do 10':head+' przez '+(many?t.slice(0,-1).join(', ')+' i ':'')+t[t.length-1];
   for(const n of TEN)$('n'+n).setAttribute('aria-pressed',t.includes(n));
   $('mTest').setAttribute('aria-pressed',!learn());$('mLearn').setAttribute('aria-pressed',learn());
-  $('hint').textContent=learn()?'Działania dochodzą po jednym, gdy nowe uda się 3 razy bez błędu. Starsze wracają w miksie.':'Wszystkie działania losowo, aż każde będzie zaliczone.';
+  $('hint').textContent=learn()?'Działania dochodzą po jednym, gdy nowe uda się 3 razy bez błędu. Błąd w starszym cofa naukę do niego.':'Wszystkie działania losowo, aż każde będzie zaliczone.';
   $('all').textContent=t.length===10?'Odznacz wszystkie':'Zaznacz wszystkie';
 }
 // inny zestaw liczb lub inny tryb to nowy start: błędy, sesje i seria od zera
@@ -324,9 +324,13 @@ function tick(){
 function unheard(){halt();mute();phase='show';look('late');ans.value='?';msg('Nie dosłyszałem. To działanie jeszcze wróci.');tm=setTimeout(go,1800)}
 // jedna próba to najwyżej jeden błąd: zły wynik albo brak wyniku w czasie
 function miss(v){
-  halt();mute();phase='show';S.tries++;S.err++;S.row=0;S.hits=0;S.misses[last]=(S.misses[last]||0)+1;save();paint();
+  halt();mute();phase='show';S.tries++;S.err++;S.row=0;S.hits=0;
+  // nauka: błąd w nauczonym działaniu cofa do niego, a wszystkie późniejsze znikają z listy
+  const i=learn()?S.done.indexOf(last):-1, back=i>=0;
+  if(back){S.done.length=i;bag=[]}
+  S.misses[last]=(S.misses[last]||0)+1;save();paint();
   if(!v)bar.style.transform='scaleX(0)';look(v?'bad':'late');ans.value=val();
-  msg(`${v?`${voice?'Odpowiedź':'Wpisano'} ${v}, to błąd.`:'Czas minął.'} ${show(last)} = ${val()}, jeszcze wróci!`);tm=setTimeout(go,2500);
+  msg(`${v?`${voice?'Odpowiedź':'Wpisano'} ${v}, to błąd.`:'Czas minął.'} ${show(last)} = ${val()}${back?'. Wracamy do nauki tego działania.':', jeszcze wróci!'}`);tm=setTimeout(go,2500);
 }
 function pass(){
   halt();mute();phase='show';S.tries++;
